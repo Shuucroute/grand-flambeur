@@ -5,9 +5,9 @@ import { cardHTML, deck52, bestHand, catOf, CAT } from '../cards.js';
 import { esc, fmt } from '../util.js';
 import { unlocked, unlockLevel } from '../progress.js';
 
-const SEATS = 6, SB = 5, BB = 10, TURN_MS = 25000;
+export const SEATS = 6, SB = 5, BB = 10, TURN_MS = 25000;
 const empty = () => ({ id: '', n: '', stack: 0, bet: 0, total: 0, folded: false, allin: false, last: '', inHand: false, leave: false });
-function norm(raw) {
+export function norm(raw) {
   const s = raw || {}, seats = [];
   for (let i = 0; i < SEATS; i++) seats.push({ ...empty(), ...((s.seats || {})[i] || {}) });
   return {
@@ -90,7 +90,7 @@ function showdown(s, now) {
   s.pot = 0; s.ph = 'show'; s.turn = -1; s.pend = []; s.until = now + 8000;
 }
 
-async function tick(T, now) {
+export async function tick(T, now) {
   const s = norm(T.s), before = JSON.stringify(s);
   const leave = i => { const z = s.seats[i]; if (z.inHand && s.ph === 'hand') { z.leave = true; if (!z.folded) { z.folded = true; z.last = 'Parti'; s.pend = s.pend.filter(x => x !== i); if (s.turn === i) setTurn(s, now); else if (s.seats.filter(inPlay).length < 2) finish(s, now); } } else { if (z.stack) T.credit(z.id, z.stack, ''); s.seats[i] = empty(); } };
   s.seats.forEach((z, i) => { if (z.id && !z.leave && !T.online(z.id)) leave(i); });

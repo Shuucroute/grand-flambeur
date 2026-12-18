@@ -5,9 +5,9 @@ import { esc, fmt, ri } from '../util.js';
 import { unlocked, unlockLevel } from '../progress.js';
 import { RED, WHEEL, RSEGS, drawWheel, drawPointer, spinWheel } from '../wheels.js';
 
-const BET_MS = 20000, SPIN_MS = 5500, RES_MS = 5000;
-const norm = s => ({ ph: 'bet', until: 0, res: 0, round: 0, hist: [], seen: {}, ...(s || {}), hist: (s && s.hist) || [] });
-const payout = (k, v, n) => {
+export const BET_MS = 20000, SPIN_MS = 5500, RES_MS = 5000;
+export const norm = s => ({ ph: 'bet', until: 0, res: 0, round: 0, hist: [], seen: {}, ...(s || {}), hist: (s && s.hist) || [] });
+export const payout = (k, v, n) => {
   if (k === 'n' + n) return v * 36;
   if (!n) return 0;
   const red = RED.has(n);
@@ -17,30 +17,34 @@ const payout = (k, v, n) => {
   return 0;
 };
 
+// Croupier de la roulette (exécuté chez l'hôte) : partagé par la fenêtre et la table 3D
+export const rouletteTick = (db, P, getBets) => async (T, now) => {
+  const bets = getBets();
+  const s = norm(T.s), before = JSON.stringify(s);
+  const cur = Object.entries(bets).filter(([, x]) => x && x.r === s.round && x.k);
+  if (s.ph === 'bet') {
+    for (const [id, x] of Object.entries(bets)) if (x && x.r !== s.round) { const t = Object.values(x.k || {}).reduce((a, c) => a + c, 0); T.credit(id, t, ''); db.remove(P + '/' + id); }
+    if (!cur.length) s.until = 0;
+    else if (!s.until) s.until = now + BET_MS;
+    else if (now >= s.until) { s.res = ri(37); s.ph = 'spin'; s.until = now + SPIN_MS; }
+  } else if (s.ph === 'spin' && now >= s.until) {
+    for (const [id, x] of cur) {
+      const w = Object.entries(x.k).reduce((a, [k, v]) => a + payout(k, +v || 0, s.res), 0);
+      if (w) T.credit(id, w, 'à la roulette');
+    }
+    for (const [id] of cur) db.remove(P + '/' + id);
+    s.hist = [s.res, ...s.hist].slice(0, 14); s.ph = 'res'; s.until = now + RES_MS;
+  } else if (s.ph === 'res' && now >= s.until) { s.ph = 'bet'; s.until = 0; s.round++; }
+  if (JSON.stringify(s) !== before || T.s == null) await T.setState(s);
+};
+
 export function openRoulette() {
   openModal('Roulette', 'à la roulette', (b, onClose) => {
     if (!unlocked(G.data, 'roulette')) return locked(b, 'La roulette', unlockLevel('roulette'));
     let bets = {}; // toutes les mises (tous joueurs)
     const db = G.net.db, P = 'tables/roulette/b';
     const unsubB = db.on(P, v => { bets = v || {}; paint(); });
-    const T = new Table(G.net, 'roulette', async (T, now) => {
-      const s = norm(T.s), before = JSON.stringify(s);
-      const cur = Object.entries(bets).filter(([, x]) => x && x.r === s.round && x.k);
-      if (s.ph === 'bet') {
-        for (const [id, x] of Object.entries(bets)) if (x && x.r !== s.round) { const t = Object.values(x.k || {}).reduce((a, c) => a + c, 0); T.credit(id, t, ''); db.remove(P + '/' + id); }
-        if (!cur.length) s.until = 0;
-        else if (!s.until) s.until = now + BET_MS;
-        else if (now >= s.until) { s.res = ri(37); s.ph = 'spin'; s.until = now + SPIN_MS; }
-      } else if (s.ph === 'spin' && now >= s.until) {
-        for (const [id, x] of cur) {
-          const w = Object.entries(x.k).reduce((a, [k, v]) => a + payout(k, +v || 0, s.res), 0);
-          if (w) T.credit(id, w, 'à la roulette');
-        }
-        for (const [id] of cur) db.remove(P + '/' + id);
-        s.hist = [s.res, ...s.hist].slice(0, 14); s.ph = 'res'; s.until = now + RES_MS;
-      } else if (s.ph === 'res' && now >= s.until) { s.ph = 'bet'; s.until = 0; s.round++; }
-      if (JSON.stringify(s) !== before || T.s == null) await T.setState(s);
-    });
+    const T = new Table(G.net, 'roulette', rouletteTick(db, P, () => bets));
     let chip = betValues()[1] || 1, rot = 0, spunRound = -1;
     const cell = (k, txt, cls) => `<button class="${cls}" data-k="${k}">${txt}<b hidden></b></button>`;
     let grid = cell('n0', '0', 'gr z');

@@ -4,8 +4,9 @@ import { FIREBASE } from './config.js';
 import { localDB, firebaseDB } from './db.js';
 import { Net, MAX_PLAYERS } from './net.js';
 import { buildWorld, drawBoard } from './world.js';
+import { initRender } from './render.js';
 import { makeAvatar, setHat, setName, bubble, animate, splatOn, T } from './avatar.js';
-import { G, hud, earnCash, toast, chatLine, openModal, closeModal, modalOpen, win, refund, addXp } from './ui.js';
+import { G, hud, earnCash, toast, chatLine, openModal, closeModal, modalOpen, win, refund, addXp, splatHTML } from './ui.js';
 import { unlocked, unlockLevel } from './progress.js';
 import { $, clamp, rnd, fmt, esc, COLORS, safeColor, safeName, sleep } from './util.js';
 import { openGuichet, openBar, openWardrobe, openSlots, openDice, openFortune, openHilo, openScratch, openRocket } from './games/solo.js';
@@ -18,6 +19,9 @@ const OPEN = {
   hilo: openHilo, scratch: openScratch, rocket: openRocket, blackjack: openBlackjack, roulette: openRoulette, poker: openPoker,
   vipgate: () => toast(G.data.level >= 8 ? 'Le videur s\'écarte : « Bienvenue au salon VIP. »' : '« Salon VIP à partir du niveau 8. Circulez. »'),
 };
+// Texte de l'invite quand la table existe en 3D (on s'assoit au lieu d'ouvrir une fenêtre)
+const SEAT = { roulette: 'prendre place à la table de roulette', blackjack: 's\'asseoir à la table de blackjack', poker: 's\'asseoir à la table de poker', dice: 'prendre place à la table de dés', hilo: 'prendre place au plus ou moins', fortune: 'approcher de la roue de la fortune', slots: 's\'asseoir à la machine à sous', slotsvip: 's\'asseoir à la machine VIP (mises x10)' };
+const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 const NEEDS = { slots: 'slots', slotsvip: 'vip', dice: 'dice', fortune: 'fortune', hilo: 'hilo', scratch: 'scratch', rocket: 'rocket', blackjack: 'blackjack', roulette: 'roulette', poker: 'poker' };
 
 // ---------- démarrage ----------
@@ -30,7 +34,8 @@ const keys = new Set();
   $('lmode').textContent = 'Connexion au serveur…';
   try { db = FIREBASE ? await firebaseDB(FIREBASE) : localDB(); }
   catch (e) { console.error(e); db = localDB(); $('lerr').textContent = 'Serveur injoignable : mode hors ligne.'; }
-  $('lmode').textContent = db.mode === 'online' ? `En ligne · ${MAX_PLAYERS} joueurs maximum` : 'Mode hors ligne : seul toi (ou tes onglets) jouez. Voir le fichier LISEZMOI pour activer le multijoueur.';
+  $('lmode').textContent = db.mode === 'online' ? `Serveur en ligne · ${MAX_PLAYERS} joueurs maximum` : 'Mode hors ligne : tu joues seul (ou avec tes onglets). Le fichier LISEZMOI explique comment activer le multijoueur.';
+  $('lmode').classList.toggle('on', db.mode === 'online');
   net = new Net(db); G.net = net;
   try { const last = JSON.parse(localStorage.getItem('gf2_last') || '{}'); if (last.name) $('lname').value = last.name; } catch { /* rien */ }
   $('lform').addEventListener('submit', async e => {
@@ -44,26 +49,40 @@ const keys = new Set();
   await Promise.race([document.fonts.ready, sleep(1500)]);
   setup3D();
   requestAnimationFrame(loop);
+  loadTables3D();
 })();
 
+// Tables de jeu en 3D (module optionnel) : si le chargement échoue, les fenêtres classiques restent disponibles
+async function loadTables3D() {
+  try {
+    const m = await import('./table3d/index.js');
+    if (typeof m.init === 'function') await m.init(G);
+  } catch (e) { console.error('Tables 3D indisponibles, fenêtres classiques utilisées.', e); }
+}
+
 function setup3D() {
-  R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true });
-  R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.outputColorSpace = THREE.SRGBColorSpace;
-  scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(62, 1, .1, 240);
-  const resize = () => { R.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); };
-  resize(); addEventListener('resize', resize);
+  // Rendu (ombres douces, ACES, reflets, bloom, qualité adaptative) : voir js/render.js
+  const rd = initRender($('c'));
+  R = rd.R; scene = rd.scene; cam = rd.cam;
   W = buildWorld(scene);
   W.litter.forEach(placeLitter); W.pigeons.forEach(placePigeon); W.poops.forEach(placePoop);
   myAv = makeAvatar(scene, { color: '#e94b3c', name: '' }); myAv.visible = false;
   cam.position.set(0, 6, 22); cam.lookAt(0, 3, 0);
+  rd.render.rebuild(); // applique la taille des ombres aux lumières créées par le monde
+  // Points d'accroche pour les autres modules (rendu, tables en 3D)
+  Object.assign(G, { R, scene, cam, W, me, myAv, peers, keys, onFrame: G.onFrame || [], focus: null, render: rd.render });
 }
 
 function start() {
   const d = G.data;
   $('login').hidden = true; $('hudwrap').hidden = false;
-  myAv.visible = true; myAv.userData.tag.visible = false; setTimeout(() => { $('lockhint').classList.add('gone'); }, 10000); refreshLook();
+  myAv.visible = true; myAv.userData.tag.visible = false; refreshLook();
+  // L'invite « clique pour diriger la caméra » disparaît au premier clic ou au bout de 12 s
+  setTimeout(hideLockHint, 12000);
+  setupHelp();
   G.onLook = refreshLook; G.onLevel = () => refreshLook();
   G.onModal = open => { if (open) keys.clear(); $('lockhint').hidden = !!document.pointerLockElement || open; pushPresence(true); };
+  G.onChange.push(renderPlayersSoon);
   hud(); setupInput();
   net.on('players', syncPeers);
   net.on('chat', (m, from) => {
@@ -87,6 +106,17 @@ function start() {
   pushPresence(true);
   setInterval(renderPlayers, 1000);
 }
+function hideLockHint() { $('lockhint').classList.add('gone'); }
+// Aide clavier repliable (touche H), état mémorisé
+function setupHelp() {
+  const set = open => { $('help').classList.toggle('closed', !open); $('helpbtn').setAttribute('aria-expanded', open); try { localStorage.setItem('gf_help', open ? '1' : '0'); } catch { /* rien */ } };
+  let open = true; try { open = localStorage.getItem('gf_help') !== '0'; } catch { /* rien */ }
+  set(open);
+  G.toggleHelp = () => set($('help').classList.contains('closed'));
+  $('helpbtn').onclick = G.toggleHelp;
+}
+let rpT = 0;
+function renderPlayersSoon() { if (!rpT) rpT = setTimeout(() => { rpT = 0; renderPlayers(); }, 300); }
 function refreshLook() {
   const d = G.data; myAv.userData.body.color.set(d.color); setHat(myAv, d.hat); setName(myAv, d.name, d.level); pushPresence(true); renderPlayers();
 }
@@ -102,10 +132,12 @@ function setupInput() {
       return;
     }
     if (modalOpen()) { if (e.key === 'Escape') closeModal(); return; }
+    if (G.focus) { if (e.key === 'Escape' && G.focusExit) G.focusExit(); if (G.focusKey) G.focusKey(e); if (e.code !== 'Enter') return; }
     if (e.target.tagName === 'INPUT') return;
     if (e.code === 'Enter') { e.preventDefault(); if (document.pointerLockElement) document.exitPointerLock(); $('chatin').focus(); return; }
     if (e.code === 'Tab') { e.preventDefault(); $('board').hidden = false; renderBoard(); return; }
     if (e.code === 'KeyE' && !e.repeat) interact();
+    if (e.code === 'KeyH' && !e.repeat && G.toggleHelp) G.toggleHelp();
     keys.add(e.code);
     if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
   });
@@ -113,14 +145,16 @@ function setupInput() {
   addEventListener('blur', () => keys.clear());
   cv.addEventListener('mousedown', e => {
     if (e.button !== 0) return;
+    if (G.focus) { if (G.focusClick) G.focusClick(e); return; }
     if (document.pointerLockElement === cv) { if (me.holding) throwPoop(); return; }
-    cv.requestPointerLock?.();
+    hideLockHint();
+    try { const r = cv.requestPointerLock?.(); if (r && r.catch) r.catch(() => {}); } catch { /* rien */ }
   });
   document.addEventListener('mousemove', e => {
     if (document.pointerLockElement !== cv) return;
     me.yaw -= e.movementX * .0025; me.pitch = clamp(me.pitch + e.movementY * .0018, -.15, .95);
   });
-  document.addEventListener('pointerlockchange', () => { $('aim').hidden = document.pointerLockElement !== cv; $('lockhint').hidden = !!document.pointerLockElement || modalOpen(); });
+  document.addEventListener('pointerlockchange', () => { $('aim').hidden = document.pointerLockElement !== cv; $('lockhint').hidden = !!document.pointerLockElement || modalOpen(); if (document.pointerLockElement) hideLockHint(); });
   // Toucher (secours)
   cv.addEventListener('touchstart', e => { const t = e.touches[0]; drag = { x: t.clientX, y: t.clientY }; }, { passive: true });
   cv.addEventListener('touchmove', e => { if (!drag) return; const t = e.touches[0]; me.yaw -= (t.clientX - drag.x) * .006; me.pitch = clamp(me.pitch + (t.clientY - drag.y) * .003, -.15, .95); drag = { x: t.clientX, y: t.clientY }; }, { passive: true });
@@ -137,14 +171,15 @@ const projectiles = [];
 function loop(t) {
   const dt = Math.min(.05, (t - last) / 1000); last = t;
   if (G.data) update(dt, t); else idle(t);
-  R.render(scene, cam);
+  for (const f of G.onFrame || []) { try { f(dt, t); } catch (e) { console.error(e); } }
+  if (G.render) G.render(dt, t); else R.render(scene, cam);
   requestAnimationFrame(loop);
 }
 function idle(t) { const a = t / 9000; cam.position.set(Math.sin(a) * 6, 4.5, 20 + Math.cos(a) * 2); cam.lookAt(0, 4, 0); W.bulbs.forEach((b, i) => { b.visible = ((t / 300 | 0) + i) % 3 !== 0; }); W.spin.forEach(([m, s]) => { m.rotation.y += s / 60; }); }
 
 const inVip = () => me.x > 12.2 && me.z < -17.2;
 function update(dt, now) {
-  const free = !modalOpen() && document.activeElement !== $('chatin');
+  const free = !modalOpen() && !G.focus && document.activeElement !== $('chatin');
   let f = 0, s = 0;
   if (free) {
     if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1; if (keys.has('KeyS') || keys.has('ArrowDown')) f -= 1;
@@ -176,8 +211,17 @@ function update(dt, now) {
   let cx = me.x + sy * dist * ch + cy * .7, cz = me.z + cy * dist * ch - sy * .7, chh = 1.9 + dist * Math.sin(me.pitch) * 1.3;
   if (inside) { cx = clamp(cx, -19.5, 19.5); cz = clamp(cz, -29.5, -.5); chh = clamp(chh, .6, 6.6); }
   else { if (Math.abs(cx) < 20.6 && cz < .8) cz = .8; cz = Math.min(cz, 23.6); chh = Math.max(.6, chh); }
-  cam.position.set(cx, chh, cz);
-  cam.lookAt(me.x + cy * .7 - sy * 2, 1.7, me.z - sy * .7 - cy * 2);
+  if (G.focus) {
+    // Vue fixe sur une table de jeu en 3D : la caméra glisse vers la place du joueur
+    const k = Math.min(1, dt * 4), fp = G.focus.pos, fl = G.focus.look;
+    cam.position.lerp(new THREE.Vector3(...fp), k);
+    G._look = (G._look || new THREE.Vector3(...fl)).lerp(new THREE.Vector3(...fl), k);
+    cam.lookAt(G._look);
+  } else {
+    G._look = null;
+    cam.position.set(cx, chh, cz);
+    cam.lookAt(me.x + cy * .7 - sy * 2, 1.7, me.z - sy * .7 - cy * 2);
+  }
 
   W.spin.forEach(([m, sp2]) => { m.rotation.y += sp2 * dt; });
   W.bulbs.forEach((b, i) => { b.visible = ((now / 300 | 0) + i) % 3 !== 0; });
@@ -220,7 +264,7 @@ function update(dt, now) {
       else if (car.dirt < .3) msg = 'Elle brille déjà. Trouve une voiture plus sale.';
       else if (keys.has('KeyE')) { car.prog += dt / 3; msg = 'Lavage… ' + Math.min(100, Math.round(car.prog * 100)) + ' %'; if (car.prog >= 1) { car.prog = 0; car.dirt = 0; car.cleanUntil = now + 40000; earnCash(25, 'voiture lavée'); } }
       else msg = '<b>E</b> maintenu : laver cette voiture (25 $)';
-    } else if (poop) msg = unlocked(G.data, 'poop') ? '<b>E</b> : ramasser ce caca (1 $), puis clic gauche pour le lancer' : 'Ramasser les cacas : niveau ' + unlockLevel('poop');
+    } else if (poop) msg = unlocked(G.data, 'poop') ? '<b>E</b> Ramasser ce caca (1 $), puis clic gauche pour le lancer' : 'Ramasser les cacas : niveau ' + unlockLevel('poop');
     else if (nearSign) msg = unlocked(G.data, 'sign') ? 'Appuie plein de fois sur <b>E</b> pour faire tourner la pancarte' : 'Tourner la pancarte : niveau ' + unlockLevel('sign');
     else if (me.onPed) {
       if (!unlocked(G.data, 'statue')) msg = 'Faire la statue : niveau ' + unlockLevel('statue');
@@ -229,12 +273,13 @@ function update(dt, now) {
       else { statT += dt; statAcc += dt; if (statAcc >= 1) { statAcc -= 1; G.data.cash += 2; G.data.stats.worked += 2; addXp(2); hud(); net.save(); } msg = 'Tu fais la statue depuis ' + Math.floor(statT) + ' s · +2 $ par seconde (' + Math.max(0, Math.ceil(STATUE_MAX - statT)) + ' s avant que les passants se lassent)'; }
     } else {
       const st = nearStation();
-      if (st) { const need = NEEDS[st.id]; msg = need && !unlocked(G.data, need) ? 'Débloqué au niveau ' + unlockLevel(need) : '<b>E</b> : ' + st.label; }
+      if (st) { const need = NEEDS[st.id]; msg = need && !unlocked(G.data, need) ? 'Débloqué au niveau ' + unlockLevel(need) : '<b>E</b> ' + cap(G.tableOpen && G.tableOpen[st.id] && SEAT[st.id] || st.label); }
     }
     if (!me.onPed) { statT = 0; statAcc = 0; }
     if (me.holding && !msg) msg = document.pointerLockElement ? 'Clic gauche : lancer le caca' : 'Clique dans le jeu, puis clic gauche pour lancer le caca';
   }
   const pr = $('prompt'); if (pr.innerHTML !== msg) pr.innerHTML = msg;
+  document.body.classList.toggle('seated', !!G.focus);
 
   // projectiles
   for (let i = projectiles.length - 1; i >= 0; i--) {
@@ -315,6 +360,7 @@ function interact() {
   if (poop) { if (!unlocked(G.data, 'poop')) return; poop.g.visible = false; poop.back = performance.now() + 15000; me.holding = true; earnCash(1, 'caca ramassé (beurk)'); return; }
   const st = nearStation(); if (!st) return;
   const need = NEEDS[st.id]; if (need && !unlocked(G.data, need)) { toast('Débloqué au niveau ' + unlockLevel(need)); return; }
+  if (G.tableOpen && G.tableOpen[st.id]) { if (document.pointerLockElement) document.exitPointerLock(); G.tableOpen[st.id](st); return; }
   OPEN[st.id]();
 }
 
@@ -332,7 +378,7 @@ function spawnProjectile(t, from, mine) {
   projectiles.push({ m, v: new THREE.Vector3(clamp(t.vx, -30, 30), clamp(t.vy, -30, 30), clamp(t.vz, -30, 30)), mine, t: performance.now(), from });
 }
 function showSplat() {
-  const el = $('splat'); el.innerHTML = Array.from({ length: 7 }, () => `<i style="left:${rnd(5, 85)}%;top:${rnd(5, 80)}%;width:${rnd(80, 200)}px;height:${rnd(60, 160)}px"></i>`).join('');
+  const el = $('splat'); el.innerHTML = splatHTML(7);
   el.hidden = false; clearTimeout(el._t); el._t = setTimeout(() => { el.hidden = true; }, 3500);
 }
 
@@ -367,12 +413,13 @@ function renderPlayers() {
   const d = G.data;
   const rows = [{ n: d.name, a: G.activity, w: d.cash + d.chips, lvl: d.level, me: 1, c: d.color }, ...[...peers.values()].map(o => ({ n: o.name, a: o.a, w: o.w, lvl: o.lvl, c: o.color }))];
   $('pcount').textContent = rows.length + ' / ' + MAX_PLAYERS;
-  $('plist').innerHTML = rows.map(r => `<li><i style="background:${safeColor(r.c)}"></i><span>${esc(r.n)}${r.me ? ' (toi)' : ''}</span><small>niv. ${r.lvl} · ${esc(r.a || '')}</small></li>`).join('');
+  const html = rows.map(r => `<li class="${r.me ? 'me' : ''}"><i style="background:${safeColor(r.c)}"></i><span>${esc(r.n)}${r.me ? '<em>toi</em>' : ''}</span><u>Niv. ${r.lvl}</u><small>${esc(r.a || '')}</small></li>`).join('');
+  if ($('plist').innerHTML !== html) $('plist').innerHTML = html;
 }
 function renderBoard() {
   if ($('board').hidden) return;
   const rows = G.board || [];
-  $('blist').innerHTML = rows.map((r, i) => `<tr class="${r.key === net.id ? 'me' : ''}"><td>${i + 1}</td><td>${esc(r.n)}</td><td>${r.l | 0}</td><td>${fmt(r.f)}</td></tr>`).join('') || '<tr><td colspan="4">Personne pour l\'instant</td></tr>';
+  $('blist').innerHTML = rows.map((r, i) => `<tr class="${r.key === net.id ? 'me' : ''}"><td><span class="rank${i < 3 ? ' r' + (i + 1) : ''}">${i + 1}</span></td><td>${esc(r.n)}</td><td>${r.l | 0}</td><td>${fmt(r.f)}</td></tr>`).join('') || '<tr><td colspan="4">Personne pour l\'instant</td></tr>';
 }
 function sendChat(t) {
   t = String(t).trim().slice(0, 160); if (!t || !G.data) return;

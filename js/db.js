@@ -48,7 +48,7 @@ export function localDB() {
         const p = w.port; p.onmessage = onMsg; p.start();
         const ok = await new Promise(res => {
           const k = ++q; waits.set(k, { res: () => res(true), rej: () => res(false) });
-          p.postMessage({ t: 'ping', q: k }); setTimeout(() => res(false), 3000);
+          p.postMessage({ t: 'ping', q: k }); setTimeout(() => res(false), 10000);
         });
         if (ok) { port = p; return; }
         waits.clear();

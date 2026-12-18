@@ -5,9 +5,9 @@ import { cardHTML, bjValue, randCard } from '../cards.js';
 import { esc, fmt } from '../util.js';
 import { unlocked, unlockLevel } from '../progress.js';
 
-const SEATS = 5, TURN_MS = 20000, BET_MS = 15000;
+export const SEATS = 5, TURN_MS = 20000, BET_MS = 15000;
 const empty = () => ({ id: '', n: '', bet: 0, cards: [], done: false, res: '', dbl: false });
-function norm(raw) {
+export function norm(raw) {
   const s = raw || {}, seats = [];
   for (let i = 0; i < SEATS; i++) { const x = (s.seats || {})[i] || {}; seats.push({ ...empty(), ...x, cards: x.cards || [] }); }
   return { ph: s.ph || 'bet', until: s.until || 0, turn: s.turn ?? -1, dealer: s.dealer || [], seats, seen: s.seen || {}, round: s.round || 0 };
@@ -21,7 +21,7 @@ function nextTurn(s, now) {
   s.turn = -1; s.ph = 'dealer'; s.until = now + 900;
 }
 
-async function tick(T, now) {
+export async function tick(T, now) {
   const s = norm(T.s), before = JSON.stringify(s);
   // Joueurs partis
   s.seats.forEach((z, i) => {

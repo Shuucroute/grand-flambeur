@@ -3,7 +3,9 @@ const URL=process.env.GAME_URL||'http://127.0.0.1:8099/';
 async function setup(){
   const b=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});
   const ctx=await b.newContext({viewport:{width:1100,height:700}});
+  ctx.setDefaultTimeout(+process.env.PW_TIMEOUT||120000); ctx.setDefaultNavigationTimeout(+process.env.PW_TIMEOUT||120000); // rendu 3D logiciel lent avec plusieurs onglets
   await ctx.route('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js',r=>r.fulfill({path:(process.env.THREE_JS||'/tmp/t/node_modules/three/build/three.module.min.js'),contentType:'text/javascript'}));
+  await ctx.route('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/**',r=>{const u=r.request().url().split('/examples/jsm/')[1];r.fulfill({path:(process.env.THREE_JSM||'/tmp/t/node_modules/three/examples/jsm/')+u,contentType:'text/javascript'})});
   await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({body:'',contentType:'text/css'}));
   await ctx.route('https://fonts.gstatic.com/**',r=>r.fulfill({body:'',contentType:'text/css'}));
   return {b,ctx};

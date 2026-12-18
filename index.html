@@ -5,54 +5,97 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Le Grand Flambeur</title>
 <meta name="description" content="Casino 3D multijoueur gratuit avec de l'argent fictif : petits boulots dehors, guichet, roulette, blackjack, poker, machines à sous et plus.">
+<meta name="theme-color" content="#0d0b0c">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Limelight&family=Barlow:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
-<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js" } }</script>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
 </head>
 <body>
+<!-- Icônes de l'interface (dessinées à la main, trait de 1,6 px) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-cash" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.5 9v0M18.5 15v0" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-chip" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 3v3.2M12 17.8V21M3 12h3.2M17.8 12H21M5.6 5.6l2.3 2.3M16.1 16.1l2.3 2.3M18.4 5.6l-2.3 2.3M7.9 16.1l-2.3 2.3" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2.8 19.5c.6-3.4 3-5.3 6.2-5.3s5.6 1.9 6.2 5.3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M15.4 5.4a3.2 3.2 0 0 1 0 6.2M17.6 14.6c1.9.7 3.2 2.3 3.6 4.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7.5 4h9v5.5a4.5 4.5 0 0 1-9 0z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.5 6.5H4.2c0 3 1.4 4.6 3.6 4.9M16.5 6.5h3.3c0 3-1.4 4.6-3.6 4.9M12 14v3.5M8.5 20h7M9.5 17.5h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-keys" viewBox="0 0 24 24"><rect x="2.5" y="6.5" width="19" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 10h.01M9 10h.01M12 10h.01M15 10h.01M18 10h.01M8 14h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15M13.5 6.5 19 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.2 10.5V7.8a3.8 3.8 0 0 1 7.6 0v2.7M12 14.5v2.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5.5h16v10H10l-4.5 3.5v-3.5H4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8.5h14.5M15 5l3.5 3.5L15 12M20 15.5H5.5M9 12l-3.5 3.5L9 19" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-glass" viewBox="0 0 24 24"><path d="M6 4h12l-6 8.5zM12 12.5V20M8.5 20h7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.6 6.3h8.8" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="currentColor"/></symbol>
+  </defs>
+</svg>
+
 <canvas id="c" aria-label="Le monde du casino en 3D"></canvas>
 
 <!-- Écran de connexion -->
 <div id="login">
+  <div class="lshade"></div>
   <form id="lform" class="lbox" autocomplete="on">
-    <h1>Le Grand Flambeur</h1>
-    <p class="tagline">Casino entre amis. Tout l'argent est faux, seule la honte est réelle.</p>
-    <label>Pseudo<input id="lname" name="username" maxlength="16" required autocomplete="username"></label>
-    <label>Code secret (4 à 8 chiffres)<input id="lpin" name="password" type="password" inputmode="numeric" maxlength="8" required autocomplete="current-password"></label>
+    <p class="overline">Casino entre amis · argent fictif</p>
+    <h1>Le Grand<br>Flambeur</h1>
+    <p class="tagline">Tout l'argent est faux. Seule la honte est réelle.</p>
+    <div class="fields">
+      <label class="field"><span>Pseudo</span><input id="lname" name="username" maxlength="16" required autocomplete="username" spellcheck="false"></label>
+      <label class="field"><span>Code secret <em>4 à 8 chiffres</em></span><input id="lpin" name="password" type="password" inputmode="numeric" maxlength="8" required autocomplete="current-password"></label>
+    </div>
     <p class="hint">Nouveau pseudo : ton compte est créé avec ce code. Garde-le pour retrouver ta sauvegarde.</p>
-    <button id="lgo" type="submit">Entrer dans la rue</button>
+    <button id="lgo" class="primary big" type="submit"><span>Entrer dans la rue</span><svg class="ic"><use href="#i-arrow"/></svg></button>
     <p id="lerr" class="err" role="alert"></p>
     <p id="lmode" class="mode"></p>
   </form>
+  <p class="lfoot">Clavier et souris recommandés · Version 3</p>
 </div>
 
 <!-- Interface en jeu -->
 <div id="hudwrap" hidden>
-  <div class="hud" id="wallet">
-    <div class="pill"><span>Billets</span><b id="cash">0 $</b></div>
-    <div class="pill"><span>Jetons</span><b id="chips">0</b></div>
-    <div class="pill lvl"><span>Niveau</span><b id="lvl">1</b><div class="xp"><div id="xpbar"></div></div><small id="xptxt"></small></div>
+  <div class="hud panel" id="wallet">
+    <div class="money" id="mcashbox"><svg class="ic"><use href="#i-cash"/></svg><div><span>Billets</span><b id="cash">0 $</b></div></div>
+    <div class="money" id="mchipbox"><svg class="ic"><use href="#i-chip"/></svg><div><span>Jetons</span><b id="chips">0</b></div></div>
+    <div class="level">
+      <div class="lvbadge"><b id="lvl">1</b></div>
+      <div class="xpcol"><small class="lvname">Niveau</small><div class="xp"><div id="xpbar"></div></div><small id="xptxt"></small></div>
+    </div>
   </div>
-  <div class="hud" id="who">
-    <div class="whohead"><b>Dans le casino</b><span id="pcount"></span></div>
+  <div class="hud panel" id="who">
+    <div class="whohead"><svg class="ic"><use href="#i-users"/></svg><b>Joueurs</b><span id="pcount"></span></div>
     <ul id="plist"></ul>
-    <button class="ghost small" id="btnboard">Classement (Tab)</button>
+    <button class="ghost small wide" id="btnboard"><svg class="ic"><use href="#i-trophy"/></svg><span>Classement</span><kbd>Tab</kbd></button>
   </div>
   <div class="hud" id="toasts" aria-live="polite"></div>
   <div class="hud" id="prompt"></div>
-  <div class="hud" id="chat"><div id="log"></div><input id="chatin" maxlength="160" placeholder="Entrée pour discuter…" autocomplete="off"></div>
-  <div class="hud" id="help"><b>ZQSD / WASD</b> marcher · <b>Maj</b> courir · <b>Souris</b> regarder · <b>E</b> interagir · <b>Clic</b> lancer · <b>Entrée</b> discuter · <b>Tab</b> classement</div>
-  <div id="aim" hidden></div>
-  <div id="lockhint" class="hud">Clique dans le jeu pour diriger la caméra avec la souris. Échap pour libérer la souris.</div>
+  <div class="hud" id="chat"><div id="log"></div><label class="chatbar"><svg class="ic"><use href="#i-chat"/></svg><input id="chatin" maxlength="160" placeholder="Appuie sur Entrée pour discuter" autocomplete="off"></label></div>
+  <div class="hud panel" id="help">
+    <button class="helptoggle" id="helpbtn" type="button" aria-expanded="true"><svg class="ic"><use href="#i-keys"/></svg><span>Commandes</span><kbd>H</kbd></button>
+    <dl id="helpkeys">
+      <dt><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Se déplacer <small>ou WASD</small></dd>
+      <dt><kbd>Maj</kbd></dt><dd>Courir</dd>
+      <dt><kbd>Souris</kbd></dt><dd>Regarder</dd>
+      <dt><kbd>E</kbd></dt><dd>Interagir</dd>
+      <dt><kbd>Clic</kbd></dt><dd>Lancer</dd>
+      <dt><kbd>Entrée</kbd></dt><dd>Discuter</dd>
+      <dt><kbd>Tab</kbd></dt><dd>Classement</dd>
+      <dt><kbd>Échap</kbd></dt><dd>Libérer la souris</dd>
+    </dl>
+  </div>
+  <div id="aim" hidden><svg viewBox="0 0 32 32"><path d="M16 4v7M16 21v7M4 16h7M21 16h7" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><circle cx="16" cy="16" r="1.6" fill="#e0c27a"/></svg></div>
+  <div id="lockhint" class="hud"><kbd>Clic</kbd> dans le jeu pour diriger la caméra · <kbd>Échap</kbd> pour libérer la souris</div>
   <div id="splat" hidden></div>
 
   <div id="board" hidden>
-    <div class="bbox">
-      <div class="bhead"><h2>Classement des flambeurs</h2><button class="ghost" id="bclose">Fermer</button></div>
-      <table><thead><tr><th>#</th><th>Joueur</th><th>Niveau</th><th>Fortune</th></tr></thead><tbody id="blist"></tbody></table>
-      <p class="hint">Fortune = billets + jetons. Mis à jour en direct.</p>
+    <div class="bbox panel">
+      <div class="bhead">
+        <div><p class="overline">En direct</p><h2>Classement des flambeurs</h2></div>
+        <button class="ghost icon" id="bclose" aria-label="Fermer"><svg class="ic"><use href="#i-close"/></svg></button>
+      </div>
+      <table><thead><tr><th>Rang</th><th>Joueur</th><th>Niveau</th><th>Fortune</th></tr></thead><tbody id="blist"></tbody></table>
+      <p class="hint">Fortune = billets + jetons. Maintiens <kbd>Tab</kbd> pour l'afficher.</p>
     </div>
   </div>
 </div>
@@ -60,7 +103,14 @@
 <!-- Fenêtre de jeu -->
 <div id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mtitle">
   <div id="panel">
-    <div id="phead"><h2 id="mtitle">Jeu</h2><div id="pbal">Billets <b id="mcash"></b> · Jetons <b id="mchips"></b></div><button class="ghost" id="mclose">Quitter (Échap)</button></div>
+    <div id="phead">
+      <div class="ptitle"><p class="overline" id="mkind">Casino</p><h2 id="mtitle">Jeu</h2></div>
+      <div id="pbal">
+        <span><svg class="ic"><use href="#i-cash"/></svg><b id="mcash"></b></span>
+        <span><svg class="ic"><use href="#i-chip"/></svg><b id="mchips"></b></span>
+      </div>
+      <button class="ghost" id="mclose"><kbd>Échap</kbd><span>Quitter</span></button>
+    </div>
     <div id="mbody"></div>
   </div>
 </div>
