@@ -1,0 +1,77 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "names": {
+      "$k": {
+        ".read": true,
+        ".write": "!data.exists()",
+        ".validate": "$k.matches(/^[a-z0-9_-]{2,20}$/) && newData.hasChild('t')"
+      }
+    },
+
+    "saves": {
+      "$sid": {
+        ".read": true,
+        ".write": true,
+        ".validate": "$sid.matches(/^[a-z0-9_-]{2,20}_[0-9a-f]{40}$/) && newData.hasChild('d')"
+      }
+    },
+
+    "players": {
+      ".read": true,
+      "$k": {
+        ".write": true,
+        ".validate": "$k.matches(/^[a-z0-9_-]{2,20}$/) && newData.child('t').isNumber()"
+      }
+    },
+
+    "feed": {
+      ".read": true,
+      ".indexOn": ["t"],
+      "$id": {
+        ".write": true,
+        ".validate": "newData.child('ty').isString() && newData.child('t').isNumber()"
+      }
+    },
+
+    "inbox": {
+      "$to": {
+        ".read": true,
+        ".indexOn": ["t"],
+        "$id": {
+          ".write": true,
+          ".validate": "newData.child('ty').isString() && newData.child('t').isNumber()"
+        }
+      }
+    },
+
+    "credits": {
+      "$to": {
+        ".read": true,
+        ".indexOn": ["t"],
+        "$id": {
+          ".write": true,
+          ".validate": "newData.child('a').isNumber() && newData.child('a').val() > 0 && newData.child('a').val() <= 10000000 && newData.child('t').isNumber()"
+        }
+      }
+    },
+
+    "board": {
+      ".read": true,
+      ".indexOn": ["f"],
+      "$k": {
+        ".write": true,
+        ".validate": "$k.matches(/^[a-z0-9_-]{2,20}$/) && newData.child('n').isString() && newData.child('n').val().length <= 16 && newData.child('f').isNumber() && newData.child('f').val() >= 0"
+      }
+    },
+
+    "tables": {
+      "$t": {
+        ".read": true,
+        ".write": "$t.matches(/^[a-z0-9_-]{1,30}$/)"
+      }
+    }
+  }
+}
